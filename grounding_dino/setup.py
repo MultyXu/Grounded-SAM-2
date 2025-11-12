@@ -93,11 +93,9 @@ def get_extensions():
             "-D__CUDA_NO_HALF_OPERATORS__",
             "-D__CUDA_NO_HALF_CONVERSIONS__",
             "-D__CUDA_NO_HALF2_OPERATORS__",
-            "-gencode=arch=compute_70,code=sm_70",
-            "-gencode=arch=compute_75,code=sm_75",
-            "-gencode=arch=compute_80,code=sm_80",
-            "-gencode=arch=compute_86,code=sm_86",
         ]
+
+        # Detect CUDA version to determine supported architectures
         cuda_version = None
         try:
             nvcc_output = subprocess.check_output([os.path.join(CUDA_HOME, "bin", "nvcc"), "--version"]).decode("utf-8")
@@ -107,12 +105,42 @@ def get_extensions():
                 print(f"Detected CUDA version: {cuda_version}")
         except Exception as e:
             print(f"Warning: Could not detect CUDA version: {e}")
-        # sm_120: supported since CUDA 12.8 (RTX 5090, Blackwell)
-        if cuda_version is not None and cuda_version >= 12.8:
-            extra_compile_args["nvcc"].append("-gencode=arch=compute_120,code=sm_120")  # RTX 5090
-        elif cuda_version is not None and cuda_version < 12.8:
-            print(" WARNING: CUDA version < 12.8 detected. RTX 5090/Blackwell (sm_120) will NOT be supported.")
-            print(" To use RTX 5090 or Blackwell GPUs, please upgrade to CUDA 12.8 or higher and recompile.")
+
+        # Add architecture-specific flags based on CUDA version
+        # CUDA 13.0+ only supports compute_89 and newer (dropped compute_70/75)
+        # CUDA 12.8+ added support for compute_120 (Blackwell/RTX 5090)
+        # CUDA < 13.0 supports older architectures
+        if cuda_version is not None and cuda_version >= 13.0:
+            print("CUDA 13.0+ detected. Using newer GPU architectures only (sm_80+)")
+            extra_compile_args["nvcc"].extend([
+                "-gencode=arch=compute_80,code=sm_80",  # Ampere (A100)
+                "-gencode=arch=compute_86,code=sm_86",  # Ampere (RTX 30 series)
+                "-gencode=arch=compute_89,code=sm_89",  # Ada Lovelace (RTX 40 series)
+                "-gencode=arch=compute_90,code=sm_90",  # Hopper (H100)
+                "-gencode=arch=compute_120,code=sm_120",  # Blackwell (RTX 5090, B100)
+            ])
+        elif cuda_version is not None and cuda_version >= 12.8:
+            print("CUDA 12.8+ detected. Including Blackwell (sm_120) support")
+            extra_compile_args["nvcc"].extend([
+                "-gencode=arch=compute_70,code=sm_70",  # Volta
+                "-gencode=arch=compute_75,code=sm_75",  # Turing
+                "-gencode=arch=compute_80,code=sm_80",  # Ampere
+                "-gencode=arch=compute_86,code=sm_86",  # Ampere
+                "-gencode=arch=compute_89,code=sm_89",  # Ada Lovelace
+                "-gencode=arch=compute_90,code=sm_90",  # Hopper
+                "-gencode=arch=compute_120,code=sm_120",  # Blackwell (RTX 5090)
+            ])
+        else:
+            # CUDA < 12.8: use legacy architectures
+            extra_compile_args["nvcc"].extend([
+                "-gencode=arch=compute_70,code=sm_70",  # Volta
+                "-gencode=arch=compute_75,code=sm_75",  # Turing
+                "-gencode=arch=compute_80,code=sm_80",  # Ampere
+                "-gencode=arch=compute_86,code=sm_86",  # Ampere
+            ])
+            if cuda_version is not None:
+                print(f"CUDA {cuda_version} detected. RTX 5090/Blackwell (sm_120) will NOT be supported.")
+                print("To use RTX 5090 or Blackwell GPUs, please upgrade to CUDA 12.8 or higher and recompile.")
     else:
         print("Compiling without CUDA")
         define_macros += [("WITH_HIP", None)]
