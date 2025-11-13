@@ -8,11 +8,11 @@ from PIL import Image
 from torchvision.ops import box_convert
 import bisect
 
-import grounding_dino.groundingdino.datasets.transforms as T
-from grounding_dino.groundingdino.models import build_model
-from grounding_dino.groundingdino.util.misc import clean_state_dict
-from grounding_dino.groundingdino.util.slconfig import SLConfig
-from grounding_dino.groundingdino.util.utils import get_phrases_from_posmap
+import groundingdino.datasets.transforms as T
+from groundingdino.models import build_model
+from groundingdino.util.misc import clean_state_dict
+from groundingdino.util.slconfig import SLConfig
+from groundingdino.util.utils import get_phrases_from_posmap
 
 # ----------------------------------------------------------------------------------------------------------------------
 # OLD API
@@ -45,6 +45,7 @@ def load_image(image_path: str) -> Tuple[np.array, torch.Tensor]:
         ]
     )
     image_source = Image.open(image_path).convert("RGB")
+    print(type(image_source))
     image = np.asarray(image_source)
     image_transformed, _ = transform(image_source, None)
     return image, image_transformed
